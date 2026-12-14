@@ -1,10 +1,10 @@
 """
 Ames Housing — Web Prediksi Harga Rumah (Streamlit)
+Kelompok 3 · Universitas Pamulang
 
 Implementasi web dari notebook `Ames_Housing_ML_(Mechine_Learning).ipynb`.
-Pola UI mengikuti app referensi telco-churn-web: satu halaman dengan tabs
-(Total Overview / Prediksi 1 sampel / Prediksi CSV / Benchmark), sidebar
-untuk memilih model, dan model dimuat sekali via st.cache_resource.
+Pola UI mengikuti app referensi telco-churn-web: satu halaman dengan tabs,
+sidebar pemilih model, prediksi tunggal & massal (CSV), benchmark notebook.
 
 Jalankan lokal:  streamlit run app.py
 """
@@ -32,15 +32,147 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# ---------------------------------------------------------------- design tokens
+# Palet tervalidasi (dataviz): biru #257de0 (seri), merah #dc3c3d (status
+# anomali), hijau #0aac23 (status terbaik); diverging biru↔abu↔merah.
+INK, INK2 = "#191919", "#666666"
+GRID, BASE, SURF = "#e7e7e7", "#c2c2c2", "#ffffff"
+BLUE, BLUE_DEEP = "#257de0", "#1757ac"
+RED, GREEN = "#dc3c3d", "#0aac23"
+SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
+DIV = [[0.0, BLUE], [0.5, "#efefef"], [1.0, "#ec4647"]]
+FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
+
 st.markdown(
     """<style>
-    .block-container {padding-top: 2.0rem; max-width: 1330px;}
-    div[data-testid="stMetric"] {padding: 12px 16px; border: 1px solid #e5eaf0;
-                                 border-radius: 12px;}
-    div[data-testid="stMetricLabel"] {font-size: 0.85rem;}
+    :root {
+      --brand:#257de0; --brand-deep:#1757ac; --ink:#191919; --ink2:#666666;
+      --surface:#ffffff; --plane:#f9f9f9; --line:#e7e7e7;
+      --ring:rgba(11,11,11,.10); --good:#0aac23; --critical:#dc3c3d;
+    }
+    .block-container {padding-top:1.6rem; max-width:1330px;}
+    [data-testid="stAppViewContainer"] {background:var(--plane);}
+    [data-testid="stHeader"] {background:transparent;}
+    [data-testid="stSidebar"] {background:var(--surface); border-right:1px solid var(--line);}
+    [data-testid="stSidebar"] .block-container {padding-top:1.4rem;}
+
+    /* hero */
+    .hero {background:linear-gradient(135deg,#1757ac 0%,#257de0 60%,#338ced 100%);
+           border-radius:16px; padding:26px 30px; color:#fff; margin-bottom:1.1rem;
+           box-shadow:0 6px 24px rgba(23,87,172,.18);}
+    .hero-eyebrow {font-size:.72rem; letter-spacing:.14em; font-weight:700;
+                   opacity:.85; text-transform:uppercase; margin-bottom:6px;}
+    .hero h1 {margin:0 0 6px; font-size:1.9rem; font-weight:800; color:#fff;}
+    .hero p {margin:0 0 14px; opacity:.92; font-size:.95rem;}
+    .hero-chips {display:flex; flex-wrap:wrap; gap:8px;}
+    .hero-chips span {background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.28);
+                      border-radius:999px; padding:4px 12px; font-size:.78rem; font-weight:600;}
+
+    /* metric cards */
+    div[data-testid="stMetric"] {background:var(--surface); border:1px solid var(--ring);
+        border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(11,11,11,.05);
+        transition:border-color .15s, box-shadow .15s;}
+    div[data-testid="stMetric"]:hover {border-color:rgba(37,125,224,.45);
+        box-shadow:0 3px 10px rgba(11,11,11,.08);}
+    div[data-testid="stMetricLabel"] {font-size:.78rem; color:var(--ink2);
+        text-transform:uppercase; letter-spacing:.05em; font-weight:600;}
+    div[data-testid="stMetricValue"] {color:var(--ink); font-weight:700;}
+
+    /* tabs pills (Streamlit >=1.6x: React Aria, role=tab) */
+    [data-testid="stTabs"] [role="tablist"] {gap:6px; border-bottom:none;
+        background:var(--surface); border:1px solid var(--ring); border-radius:999px;
+        padding:5px; width:fit-content; max-width:100%; overflow-x:auto;}
+    [data-testid="stTabs"] [role="tab"] {border-radius:999px; padding:6px 14px;
+        font-size:.85rem; font-weight:600; color:var(--ink2); background:transparent;}
+    [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+        background:var(--brand); color:#fff;}
+    [data-testid="stTabs"] .react-aria-SelectionIndicator {display:none;}
+
+    /* headings, cards, widgets */
+    [data-testid="stSubheader"] {border-left:3px solid var(--brand); padding-left:10px;
+        font-weight:700; color:var(--ink);}
+    [data-testid="stForm"] {background:var(--surface); border:1px solid var(--ring);
+        border-radius:14px; padding:20px;}
+    [data-testid="stExpander"] {border:1px solid var(--ring); border-radius:12px;
+        background:var(--surface);}
+    [data-testid="stDataFrame"] {border:1px solid var(--ring); border-radius:12px;}
+    [data-testid="stAlert"] {border-radius:12px;}
+    .stButton > button, [data-testid="stBaseButton-primary"] {border-radius:9px; font-weight:600;}
+    [data-testid="stCaptionContainer"] {color:var(--ink2);}
+    hr {border-color:var(--line);}
+
+    /* team card (sidebar & footer) */
+    .team-card {background:var(--plane); border:1px solid var(--ring); border-radius:12px;
+        padding:14px;}
+    .team-title {font-weight:700; font-size:.85rem; color:var(--ink); margin-bottom:2px;}
+    .team-sub {font-size:.75rem; color:var(--ink2); margin-bottom:10px;}
+    .member {display:flex; align-items:center; gap:10px; padding:6px 0;}
+    .avatar {width:34px; height:34px; border-radius:50%; background:var(--brand);
+        color:#fff; display:flex; align-items:center; justify-content:center;
+        font-weight:700; font-size:.78rem; flex-shrink:0;}
+    .member-name {font-size:.83rem; font-weight:600; color:var(--ink); line-height:1.2;}
+    .member-nim {font-size:.72rem; color:var(--ink2); font-variant-numeric:tabular-nums;}
     </style>""",
     unsafe_allow_html=True,
 )
+
+
+def chrome(fig: go.Figure, height: int = 380, title: str | None = None,
+           legend: bool = False, kind: str = "cartesian",
+           **layout_kwargs) -> go.Figure:
+    """Tema chart seragam: ink, grid hairline, hover, font sistem."""
+    fig.update_layout(
+        height=height,
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor=SURF,
+        font=dict(family=FONT, color=INK, size=13),
+        title=dict(text=title, font=dict(size=15, color=INK), x=0, xanchor="left")
+        if title else None,
+        margin=dict(l=10, r=14, t=52 if title else 26, b=10),
+        hoverlabel=dict(bgcolor=SURF, bordercolor=GRID,
+                        font=dict(color=INK, size=12, family=FONT)),
+        hovermode="closest",
+        showlegend=legend,
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0,
+                    font=dict(color=INK2)),
+        coloraxis_colorbar=dict(thickness=12, outlinewidth=0,
+                                tickfont=dict(color=INK2)),
+        bargap=0.35,
+        **layout_kwargs,
+    )
+    if kind == "heat":
+        fig.update_xaxes(showgrid=False, zeroline=False, showline=False,
+                         ticks="", tickfont=dict(color=INK2))
+        fig.update_yaxes(showgrid=False, zeroline=False, showline=False,
+                         ticks="", tickfont=dict(color=INK2), autorange="reversed")
+        return fig
+    value_on_x = kind == "barh"
+    fig.update_xaxes(
+        showgrid=value_on_x, gridcolor=GRID, gridwidth=1, zeroline=False,
+        showline=not value_on_x, linecolor=BASE, linewidth=1,
+        ticks="outside", tickcolor=BASE, tickfont=dict(color=INK2),
+        title_font=dict(color=INK2),
+    )
+    fig.update_yaxes(
+        showgrid=not value_on_x, gridcolor=GRID, gridwidth=1, zeroline=False,
+        showline=value_on_x, linecolor=BASE, linewidth=1,
+        ticks="outside", tickcolor=BASE, tickfont=dict(color=INK2),
+        title_font=dict(color=INK2),
+    )
+    return fig
+
+
+TEAM_HTML = """
+<div class="team-card">
+  <div class="team-title">👥 Kelompok 3</div>
+  <div class="team-sub">Universitas Pamulang</div>
+  <div class="member"><div class="avatar">AU</div>
+    <div><div class="member-name">Ali Usman</div>
+    <div class="member-nim">241011400899</div></div></div>
+  <div class="member"><div class="avatar">PD</div>
+    <div><div class="member-name">Puspa Indah Maya Dewi</div>
+    <div class="member-nim">241011400837</div></div></div>
+</div>
+"""
 
 
 # ---------------------------------------------------------------- loaders
@@ -77,11 +209,11 @@ except Exception as exc:
     st.stop()
 
 INFO = store["info"]
-MODEL_FEATURES = list(INFO["medians"].keys())          # semua fitur model
+MODEL_FEATURES = list(INFO["medians"].keys())
 TOP_FEATS = [f for f in INFO["feature_importances"]["gb"]
-             if f not in ("Id", "TotalSF")][:12]        # form utama
+             if f not in ("Id", "TotalSF")][:12]
 ADV_FEATS = [f for f in MODEL_FEATURES
-             if f not in TOP_FEATS + ["Id", "TotalSF"]] # form lanjutan
+             if f not in TOP_FEATS + ["Id", "TotalSF"]]
 
 
 def make_row(inputs: dict) -> pd.DataFrame:
@@ -92,10 +224,25 @@ def make_row(inputs: dict) -> pd.DataFrame:
     return pd.DataFrame([row])[MODEL_FEATURES]
 
 
-# ---------------------------------------------------------------- header & sidebar
-st.title("🏠 Ames Housing — Prediksi Harga Rumah")
-st.caption("ML Capstone · Analisis & prediksi harga jual rumah di Ames, Iowa · "
-           "Kelompok 3 — Universitas Pamulang")
+# ---------------------------------------------------------------- hero & sidebar
+best = min(INFO["models"], key=lambda m: m["MAE"])
+st.markdown(
+    f"""
+<div class="hero">
+  <div class="hero-eyebrow">ML Capstone · Universitas Pamulang</div>
+  <h1>🏠 Ames Housing — Prediksi Harga Rumah</h1>
+  <p>Analisis &amp; prediksi harga jual rumah di Ames, Iowa · dikembangkan dari
+     notebook <i>Ames_Housing_ML</i> menjadi aplikasi web interaktif.</p>
+  <div class="hero-chips">
+    <span>👥 Kelompok 3</span>
+    <span>📊 {INFO['n_rows']:,} transaksi</span>
+    <span>🧮 {df_full.shape[1] - 1} fitur</span>
+    <span>🏆 {best['name']} · MAE {fmt_usd(best['MAE'])} · R² {best['R2']:.3f}</span>
+  </div>
+</div>
+""",
+    unsafe_allow_html=True,
+)
 
 with st.sidebar:
     st.header("⚙️ Konfigurasi")
@@ -116,16 +263,11 @@ with st.sidebar:
     st.link_button("📚 Dataset di OpenML",
                    "https://www.openml.org/d/42165", width="stretch")
     st.divider()
-    st.markdown("**👥 Kelompok 3 — Universitas Pamulang**")
-    st.markdown(
-        "- Ali Usman (241011400899)\n"
-        "- Puspa Indah Maya Dewi (241011400837)"
-    )
+    st.markdown(TEAM_HTML, unsafe_allow_html=True)
 
 model = store["models"][model_name]
 tuned = next(m for m in INFO["models"]
              if m["name"] == f"{model_name} (tuned)")
-best = min(INFO["models"], key=lambda m: m["MAE"])
 
 tab_overview, tab_eda, tab_single, tab_batch, tab_bench, tab_adv = st.tabs([
     "📈 Overview",
@@ -152,11 +294,11 @@ with tab_overview:
     with left:
         st.markdown("**Distribusi harga jual**")
         fig = px.histogram(df_full, x=TARGET, nbins=40,
-                           color_discrete_sequence=["#2563eb"])
+                           color_discrete_sequence=[BLUE])
         fig.add_vline(x=df_full[TARGET].mean(), line_dash="dash",
-                      annotation_text="rata-rata")
-        fig.update_layout(height=360, yaxis_title="Jumlah rumah",
-                          xaxis_title="Harga jual ($)")
+                      line_color=INK2, annotation_text="rata-rata",
+                      annotation_font_color=INK2)
+        chrome(fig, 360, yaxis_title="Jumlah rumah", xaxis_title="Harga jual ($)")
         st.plotly_chart(fig, width="stretch")
         st.caption("Distribusi menceng kanan → ditangani RobustScaler "
                    "di dalam pipeline (bukan log-transform target).")
@@ -164,17 +306,17 @@ with tab_overview:
         st.markdown("**10 fitur paling berkorelasi dengan harga (Spearman)**")
         tc = pd.Series(INFO["top_corr"]).head(10).sort_values()
         fig = px.bar(pd.DataFrame({"Fitur": tc.index, "ρ": tc.values}),
-                     x="ρ", y="Fitur", orientation="h", color="ρ",
-                     color_continuous_scale="RdBu_r")
-        fig.update_layout(height=360, coloraxis_showscale=False)
+                     x="ρ", y="Fitur", orientation="h",
+                     color_discrete_sequence=[BLUE])
+        chrome(fig, 360, kind="barh")
         st.plotly_chart(fig, width="stretch")
 
     st.markdown("**Kualitas keseluruhan vs harga** — fitur paling berpengaruh")
-    fig = px.scatter(df_num, x="OverallQual", y=TARGET, opacity=0.5,
-                     trendline="lowess", trendline_color_override="red",
-                     color_discrete_sequence=["#2563eb"])
-    fig.update_layout(height=400, xaxis_title="OverallQual (1–10)",
-                      yaxis_title="SalePrice ($)")
+    fig = px.scatter(df_num, x="OverallQual", y=TARGET, opacity=0.55,
+                     trendline="lowess", trendline_color_override=INK2,
+                     color_discrete_sequence=[BLUE], render_mode="svg")
+    fig.update_traces(marker=dict(size=7, line=dict(width=0)))
+    chrome(fig, 400, xaxis_title="OverallQual (1–10)", yaxis_title="SalePrice ($)")
     st.plotly_chart(fig, width="stretch")
 
 # ================================================================ EDA
@@ -192,9 +334,9 @@ with tab_eda:
             st.success("Tidak ada missing values.")
         else:
             fig = px.bar(miss, orientation="h",
-                         color_discrete_sequence=["#dc2626"],
+                         color_discrete_sequence=[RED],
                          labels={"value": "% kosong", "index": "Fitur"})
-            fig.update_layout(height=max(300, 22 * len(miss)))
+            chrome(fig, max(300, 22 * len(miss)), kind="barh")
             st.plotly_chart(fig, width="stretch")
             st.caption("Kolom numerik diimputasi median **di dalam pipeline**, "
                        "hanya belajar dari data latih.")
@@ -202,23 +344,26 @@ with tab_eda:
     with e2:
         cols = list(INFO["top_corr"].keys())
         cm = df_num[cols + [TARGET]].corr(method="spearman")
-        fig = px.imshow(cm, text_auto=".2f", aspect="auto",
-                        color_continuous_scale="RdBu_r", zmin=-1, zmax=1,
-                        title="Heatmap Korelasi Spearman — Top 15 Fitur vs SalePrice")
-        fig.update_layout(height=640)
+        fig = px.imshow(cm, aspect="auto", color_continuous_scale=DIV,
+                        zmin=-1, zmax=1)
+        chrome(fig, 620, "Heatmap Korelasi Spearman — Top 15 Fitur vs SalePrice",
+               kind="heat")
         st.plotly_chart(fig, width="stretch")
-        st.caption("Spearman (non-parametrik) dipilih agar hubungan "
-                   "non-linear-monotonik terdeteksi, tidak bias linieritas "
-                   "seperti Pearson.")
+        st.caption("Biru = korelasi negatif, merah = positif · arahkan kursor "
+                   "untuk nilai ρ. Spearman (non-parametrik) menangkap hubungan "
+                   "non-linear-monotonik, tidak bias linieritas seperti Pearson.")
 
     with e3:
         mi = pd.Series(INFO["mi_scores"], name="MI").sort_values()
         fig = px.bar(pd.DataFrame({"Fitur": mi.index, "MI": mi.values}),
                      x="MI", y="Fitur", orientation="h", color="MI",
-                     color_continuous_scale="Teal",
-                     title="Top 15 Fitur — Skor Mutual Information (non-linear)")
-        fig.update_layout(height=560, coloraxis_showscale=False)
+                     color_continuous_scale=SEQ)
+        chrome(fig, 540, "Top 15 Fitur — Skor Mutual Information (non-linear)",
+               kind="barh")
         st.plotly_chart(fig, width="stretch")
+        with st.expander("📋 Lihat tabel skor MI"):
+            st.dataframe(mi.sort_values(ascending=False).rename("Skor MI")
+                         .to_frame(), width="stretch")
         st.caption("Mutual Information menangkap ketergantungan apa pun "
                    "(termasuk non-linear) antara fitur dan harga — "
                    "pelengkap korelasi Spearman.")
@@ -356,14 +501,19 @@ with tab_bench:
     tbl = pd.DataFrame(INFO["models"])[["name", "MAE", "R2"]]
     st.dataframe(
         tbl.style.format({"MAE": "${:,.0f}", "R2": "{:.4f}"})
-        .highlight_min("MAE", color="#86efac")
-        .highlight_max("R2", color="#86efac"),
+        .highlight_min("MAE", color="#d9f2dd")
+        .highlight_max("R2", color="#d9f2dd"),
         width="stretch", hide_index=True,
     )
-    fig = px.bar(tbl, x="name", y="MAE", color="name",
-                 labels={"name": "Model", "MAE": "MAE ($)"},
-                 title="MAE tiap model (makin rendah makin baik)")
-    fig.update_layout(height=380, showlegend=False)
+    labels = [n + (" 🏆" if n == best["name"] else "") for n in tbl["name"]]
+    colors = [GREEN if n == best["name"] else BLUE for n in tbl["name"]]
+    fig = go.Figure(go.Bar(
+        x=labels, y=tbl["MAE"], marker_color=colors, marker_line_width=0,
+        text=[fmt_usd(v) for v in tbl["MAE"]], textposition="outside",
+        textfont=dict(color=INK), width=0.55,
+        hovertemplate="%{x}<br>MAE $%{y:,.0f}<extra></extra>",
+    ))
+    chrome(fig, 380, "MAE tiap model (makin rendah makin baik) · 🏆 = terbaik")
     st.plotly_chart(fig, width="stretch")
 
     left, right = st.columns(2, gap="large")
@@ -374,14 +524,17 @@ with tab_bench:
         fig = go.Figure()
         fig.add_trace(go.Scatter(
             x=sc["y_true"], y=sc[key], mode="markers", name=model_name,
-            marker=dict(color="#2563eb", opacity=0.6, size=7),
+            marker=dict(color=BLUE, opacity=0.6, size=7, line=dict(width=0)),
+            hovertemplate="Aktual $%{x:,.0f}<br>Prediksi $%{y:,.0f}<extra></extra>",
         ))
         lo, hi = min(sc["y_true"]), max(sc["y_true"])
-        fig.add_trace(go.Scatter(x=[lo, hi], y=[lo, hi], mode="lines",
-                                 name="Prediksi sempurna",
-                                 line=dict(color="red", dash="dash")))
-        fig.update_layout(height=420, xaxis_title="Harga aktual ($)",
-                          yaxis_title="Harga prediksi ($)")
+        fig.add_trace(go.Scatter(
+            x=[lo, hi], y=[lo, hi], mode="lines", name="Prediksi sempurna",
+            line=dict(color=INK2, dash="dash", width=2),
+            hoverinfo="skip",
+        ))
+        chrome(fig, 420, legend=True,
+               xaxis_title="Harga aktual ($)", yaxis_title="Harga prediksi ($)")
         st.plotly_chart(fig, width="stretch")
     with right:
         st.markdown(f"**Feature importance — {model_name}**")
@@ -389,8 +542,8 @@ with tab_bench:
         imp = pd.Series(INFO["feature_importances"][key]).head(15).sort_values()
         fig = px.bar(pd.DataFrame({"Fitur": imp.index, "Importance": imp.values}),
                      x="Importance", y="Fitur", orientation="h",
-                     color="Importance", color_continuous_scale="Viridis")
-        fig.update_layout(height=420, coloraxis_showscale=False)
+                     color="Importance", color_continuous_scale=SEQ)
+        chrome(fig, 420, kind="barh")
         st.plotly_chart(fig, width="stretch")
 
     st.markdown("**Temuan utama dari notebook**")
@@ -422,7 +575,7 @@ with tab_adv:
         ).sort_values("VIF", ascending=False)
         st.dataframe(
             vif.style.map(
-                lambda v: "background-color:#fecaca" if v > 10 else None,
+                lambda v: "background-color:#fde3e3" if v > 10 else None,
                 subset="VIF",
             ).format({"VIF": "{:.1f}"}),
             width="stretch", hide_index=True,
@@ -444,11 +597,15 @@ with tab_adv:
                 f"**{out['n_anomaly']:,} anomali** dari "
                 f"{out['n_anomaly'] + out['n_clean']:,} data latih.")
         fig = px.scatter(dfo, x="TotalSF", y="SalePrice", color="Status",
-                         color_discrete_map={"Normal": "#2563eb",
-                                             "Anomali": "#dc2626"},
-                         opacity=0.6,
-                         title="Deteksi Anomali Data Latih — TotalSF vs SalePrice")
-        fig.update_layout(height=460)
+                         color_discrete_map={"Normal": BLUE, "Anomali": RED},
+                         opacity=0.6, render_mode="svg",
+                         symbol="Status",
+                         symbol_map={"Normal": "circle", "Anomali": "x"})
+        fig.update_traces(marker=dict(size=8, line=dict(width=0)))
+        fig.update_traces(selector=dict(name="Anomali"),
+                          marker=dict(size=9, line=dict(width=2)))
+        chrome(fig, 460, "Deteksi Anomali Data Latih — TotalSF vs SalePrice",
+               legend=True)
         st.plotly_chart(fig, width="stretch")
         st.caption("Anomali dideteksi untuk analisis; data latih tetap dipakai "
                    "utuh karena RF & GB robust terhadap pencilan.")
@@ -459,24 +616,25 @@ with tab_adv:
         fig.add_trace(go.Scatter(x=list(range(1, len(cum) + 1)), y=cum,
                                  mode="lines+markers",
                                  name="Kumulatif varians",
-                                 line=dict(color="#2563eb")))
-        fig.add_hline(y=0.9, line_dash="dot", line_color="red",
-                      annotation_text="90%")
+                                 line=dict(color=BLUE, width=2),
+                                 marker=dict(size=8, color=BLUE,
+                                             line=dict(width=0)),
+                                 hovertemplate="%{x} PC → %{y:.1%}<extra></extra>"))
+        fig.add_hline(y=0.9, line_dash="dot", line_color=RED, line_width=2,
+                      annotation_text="90%", annotation_font_color=RED)
         fig.add_vline(x=INFO["pca"]["n_components_90pct"], line_dash="dot",
-                      line_color="green")
-        fig.update_layout(
-            height=440,
-            title=f"PCA — {INFO['pca']['n_components_90pct']} komponen utama "
-                  f"mempertahankan 90% varians (dari {len(cum)} fitur)",
-            xaxis_title="Jumlah komponen utama",
-            yaxis_title="Varians terjelaskan (kumulatif)",
-        )
+                      line_color=GREEN, line_width=2,
+                      annotation_text=f"{INFO['pca']['n_components_90pct']} PC",
+                      annotation_font_color=GREEN)
+        chrome(fig, 440,
+               f"PCA — {INFO['pca']['n_components_90pct']} komponen utama "
+               f"mempertahankan 90% varians (dari {len(cum)} fitur)",
+               xaxis_title="Jumlah komponen utama",
+               yaxis_title="Varians terjelaskan (kumulatif)")
         st.plotly_chart(fig, width="stretch")
 
 st.divider()
-st.caption(
-    "👥 **Kelompok 3 — Universitas Pamulang** · "
-    "Ali Usman (241011400899) · Puspa Indah Maya Dewi (241011400837)"
-)
+st.markdown(f'<div style="max-width:480px">{TEAM_HTML}</div>',
+            unsafe_allow_html=True)
 st.caption("Sumber data: OpenML house_prices (Ames, Iowa — De Cock, 2011) · "
            "Ilustrasi akademik, bukan penilaian properti resmi.")
