@@ -8,6 +8,13 @@ benchmark hasil pelatihan notebook.
 Dataset: **Ames, Iowa** — 1.460 transaksi penjualan rumah, target `SalePrice`
 ([OpenML `house_prices`](https://www.openml.org/d/42165)).
 
+## 👥 Kelompok 3 — Universitas Pamulang
+
+| Nama | NIM |
+|---|---|
+| Ali Usman | 241011400899 |
+| Puspa Indah Maya Dewi | 241011400837 |
+
 ## ✨ Struktur Aplikasi (tabs)
 
 | Tab | Isi |

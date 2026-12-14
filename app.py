@@ -95,7 +95,7 @@ def make_row(inputs: dict) -> pd.DataFrame:
 # ---------------------------------------------------------------- header & sidebar
 st.title("🏠 Ames Housing — Prediksi Harga Rumah")
 st.caption("ML Capstone · Analisis & prediksi harga jual rumah di Ames, Iowa · "
-           "Dikembangkan dari notebook Ames_Housing_ML")
+           "Kelompok 3 — Universitas Pamulang")
 
 with st.sidebar:
     st.header("⚙️ Konfigurasi")
@@ -115,6 +115,12 @@ with st.sidebar:
     )
     st.link_button("📚 Dataset di OpenML",
                    "https://www.openml.org/d/42165", width="stretch")
+    st.divider()
+    st.markdown("**👥 Kelompok 3 — Universitas Pamulang**")
+    st.markdown(
+        "- Ali Usman (241011400899)\n"
+        "- Puspa Indah Maya Dewi (241011400837)"
+    )
 
 model = store["models"][model_name]
 tuned = next(m for m in INFO["models"]
@@ -468,5 +474,9 @@ with tab_adv:
         st.plotly_chart(fig, width="stretch")
 
 st.divider()
+st.caption(
+    "👥 **Kelompok 3 — Universitas Pamulang** · "
+    "Ali Usman (241011400899) · Puspa Indah Maya Dewi (241011400837)"
+)
 st.caption("Sumber data: OpenML house_prices (Ames, Iowa — De Cock, 2011) · "
            "Ilustrasi akademik, bukan penilaian properti resmi.")
